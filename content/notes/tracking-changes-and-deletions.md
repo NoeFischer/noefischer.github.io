@@ -30,6 +30,17 @@ description: What six practitioners write about how a job learns what changed up
 
 **Is a change log worth it.** Anandjiwala reserves it for critical sources where deletes and full history matter, because it is complex to run. Felix notes it may not be possible at all without control over the source system.
 
+## Recommendations
+
+Points marked *(ours)* are our own suggestions. The rest come from the sources.
+
+1. **Rebuild small tables in full.** Move to incremental loading only when the rebuild gets too slow or costly. (Seattle Data Guy, Anandjiwala)
+2. **If you use a watermark, move it only after a successful load.** Re-read a short window each run and merge on a key. (Anandjiwala)
+3. **For every incremental source, decide how deletes will be detected.** "We ignore deletes" is a valid answer only if it is written down. See [Three ways to detect deleted rows](/notes/detecting-deletes/). *(ours)*
+4. **Keep a layer with the full history of each source, and never remove rows from it.** Mark deletions there with a timestamp. (Felix)
+5. **Mark deletions downstream too, and give most users a view that hides them.** (Felix)
+6. **If personal data must be erasable, keep it in its own table from the start.** Check that it is really gone once old versions are cleaned up. (Konieczny)
+
 ## Sources
 
 - Vasav Anandjiwala, [Incremental Data Processing: The Patterns Behind Fast, Reliable Pipelines](https://dataloader.substack.com/p/incremental-data-processing-the-patterns) (2026): watermarks, change logs, ways to apply changes, and which of them see deletes.

@@ -30,6 +30,18 @@ description: What six practitioners write about learning that a row was deleted 
 
 **A note on bias.** Moffatt's and Morling's posts first appeared on the blog of Decodable, a data streaming vendor. Moffatt says so in the post.
 
+## Recommendations
+
+Points marked *(ours)* are our own suggestions. The rest come from the sources.
+
+1. **If the table is small, reload it in full.** A full reload sees deletes without any of the three methods. (Anandjiwala and Seattle Data Guy, in [Tracking changes and deletions between jobs](/notes/tracking-changes-and-deletions/))
+2. **Otherwise, ask the source team how they delete.** If they flag deleted rows or keep a table of deleted rows, read that. Ask whether flagged rows are removed for good later. (Felix, Brandur) If they are, you still need a comparison now and then. *(ours)*
+3. **If deletes matter and you can get access to the change log, use it.** Agree with the database administrators how long the log is kept. (Moffatt) This fits money, stock and personal data, where a missed delete causes real harm. *(ours)*
+4. **If neither is available, compare keys on a schedule.** Extract only the primary keys and flag rows whose key is gone. (Pentapalli) Run it daily or weekly, depending on what the source can handle. *(ours)*
+5. **Before flagging, rule out archived rows and rows another source still has.** (Felix)
+6. **Do not flag anything if the key extract is unusually small.** A half-finished extract looks exactly like a mass delete. *(ours)*
+7. **Mark deletes in your copy instead of removing rows.** (Felix)
+
 ## Sources
 
 - Robin Moffatt, [Why Do I Need CDC?](https://rmoff.net/2024/10/15/why-do-i-need-cdc/) (2024): why polling misses deletes, and the costs of reading the change log.
