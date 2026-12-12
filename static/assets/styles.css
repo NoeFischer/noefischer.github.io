@@ -275,3 +275,10 @@ code {
     padding: 2.75rem 1.75rem 3rem;
   }
 }
+
+.attribution {
+  font-size: 0.85rem;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}

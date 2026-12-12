@@ -1,0 +1,25 @@
+{{ define "main" }}
+  <article>
+    <h1>{{ .Title }}</h1>
+    {{ partial "attribution.html" . }}
+    {{ .Content }}
+  </article>
+
+  {{- with .Sections }}
+  <article>
+    <h2>Series</h2>
+    {{ partial "page_list.html" . }}
+  </article>
+  {{- end }}
+
+  {{- if .RegularPages }}
+  <article>
+    <h2>Entries</h2>
+    {{ partial "page_list.html" .RegularPages }}
+  </article>
+  {{- else if not .Sections }}
+  <article>
+    <p>Nothing published here yet.</p>
+  </article>
+  {{- end }}
+{{ end }}

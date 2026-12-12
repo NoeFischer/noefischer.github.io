@@ -1,0 +1,15 @@
+{{ define "main" }}
+  <section class="hero">
+    {{ .Content }}
+  </section>
+
+  <article>
+    <h2>Latest</h2>
+    {{- $latest_pages := where site.RegularPages "Section" "in" site.Params.listed_sections }}
+    {{- with $latest_pages }}
+      {{ partial "page_list.html" (first 10 .) }}
+    {{- else }}
+      <p>Nothing published yet.</p>
+    {{- end }}
+  </article>
+{{ end }}

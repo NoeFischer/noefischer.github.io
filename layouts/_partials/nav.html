@@ -1,0 +1,10 @@
+<nav>
+  {{- $current_page := . }}
+  {{- range site.Menus.main }}
+    {{- $is_current := false }}
+    {{- with .Page }}
+      {{- $is_current = or ($current_page.Eq .) (and (not .IsHome) ($current_page.IsDescendant .)) }}
+    {{- end }}
+  <a href="{{ .URL }}"{{ if $is_current }} aria-current="page"{{ end }}>{{ .Name }}</a>
+  {{- end }}
+</nav>
