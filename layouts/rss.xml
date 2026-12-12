@@ -3,14 +3,13 @@
   Differences from Hugo's embedded template:
   - full post content instead of the summary
   - the home feed only lists pages from site.Params.listed_sections
-  - section feeds include pages of nested sections (e.g. /notes/ includes /notes/orchestration/)
   - notes items start with the Claude attribution line
 */ -}}
 {{- $feed_pages := slice }}
 {{- if .IsHome }}
   {{- $feed_pages = where site.RegularPages "Section" "in" site.Params.listed_sections }}
 {{- else }}
-  {{- $feed_pages = .RegularPagesRecursive }}
+  {{- $feed_pages = .RegularPages }}
 {{- end }}
 {{- $limit := site.Config.Services.RSS.Limit }}
 {{- if ge $limit 1 }}

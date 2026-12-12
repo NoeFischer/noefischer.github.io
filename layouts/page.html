@@ -6,9 +6,5 @@
     {{- end }}
     {{ partial "attribution.html" . }}
     {{ .Content }}
-    {{- $section := .CurrentSection }}
-    {{- if and .Params.written_with_claude (not $section.IsHome) }}
-    <p>Part of <a href="{{ $section.RelPermalink }}">{{ $section.Title }}</a>.</p>
-    {{- end }}
   </article>
 {{ end }}

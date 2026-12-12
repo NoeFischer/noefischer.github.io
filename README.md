@@ -17,9 +17,7 @@ There is no external theme. The layouts live in `layouts/` and the styles in `st
 │   │   └── <slug>.md
 │   └── notes/                      # Research notes, written with Claude
 │       ├── _index.md               # Sets written_with_claude for everything below
-│       └── orchestration/          # Series: job orchestration in data engineering
-│           ├── _index.md
-│           └── <slug>.md
+│       └── <slug>.md
 ├── layouts/
 │   ├── baseof.html                 # Shared page shell
 │   ├── home.html                   # Home page: intro and latest items
@@ -53,13 +51,9 @@ You can also let Hugo create the file for you: `hugo new content posts/<slug>.md
 
 ## Add a note
 
-Notes go into a series folder under `content/notes/`. For the orchestration series, create `content/notes/orchestration/<slug>.md` with the same front matter as a post.
+Create `content/notes/<slug>.md` with the same front matter as a post.
 
 Every page under `content/notes/` automatically gets `written_with_claude: true` through the `cascade` in `content/notes/_index.md`. That shows the line "Research notes, written with Claude, edited by Noé" on the page and at the top of its RSS item. You do not need to add anything to the note itself. The text of that line is set in `hugo.toml` as `claude_attribution`.
-
-To start a new series, add a folder such as `content/notes/<series>/` with an `_index.md` containing a `title` and `description`. It gets its own page and its own feed at `/notes/<series>/index.xml`.
-
-Series pages list notes in reading order (oldest first) when the series' `_index.md` has `reading_order: true`, as the orchestration series does. The `date` in each note's front matter sets the order. Feeds always list the newest first.
 
 ## RSS feeds
 
@@ -69,8 +63,7 @@ Feeds contain the full content of each item.
 | --- | --- |
 | `/index.xml` | Everything from posts and notes |
 | `/posts/index.xml` | Posts |
-| `/notes/index.xml` | All notes, across series |
-| `/notes/orchestration/index.xml` | The orchestration series |
+| `/notes/index.xml` | Notes |
 
 Every page links the site-wide feed and the feed of its own section in `<head>`, so feed readers like NetNewsWire can discover them from any page URL.
 
