@@ -1,0 +1,9 @@
+{{- /* Returns the Claude attribution line for a page, or "" if it has none. */}}
+{{- $text := "" }}
+{{- if .Params.written_with_claude }}
+  {{- $text = site.Params.claude_attribution_other }}
+  {{- if eq .Section "notes" }}
+    {{- $text = site.Params.claude_attribution_notes }}
+  {{- end }}
+{{- end }}
+{{- return $text }}
