@@ -1,100 +1,109 @@
 ---
 title: Dependency management in job orchestration
 date: 2026-12-12
-description: Five independent choices that define how data jobs depend on each other, with a default for each.
+description: How data jobs should wait for each other, explained on one small pipeline. One rule and five decisions, each with a default.
 ---
 
-An orchestrator's main job is deciding when a job may run. That decision rests on dependencies: a downstream run may start only once a condition on its upstream holds. This note splits dependency management into five independent choices, lists the options for each, and recommends a default.
+Every morning, a revenue report should show yesterday's sales. It reads an orders table, which a transformation job builds from data ingested from the shop database. It also converts currencies, using a rates table that the finance team maintains.
 
-## First: dependency or coincidence?
+```text
+shop database --> ingest --> orders table --> revenue report
+                                                 ^
+finance team ---> currency rates ----------------+
+```
 
-A dependency exists only if the system knows about it. A report scheduled for 06:00 because the load usually finishes by 05:30 does not depend on the load. It relies on a coincidence. When the load is late, nothing waits and nothing fails: the report is built on yesterday's data, and nobody notices.
+Each arrow is a dependency: the job on the right should only run once the thing on the left is ready. Dependency management means deciding, for every arrow, what "ready" means, how the job finds out, and what happens when it is not ready. This note walks through those decisions on this pipeline. There is one rule to apply first, and then five decisions.
 
-Everything below assumes the dependency is declared. In an existing platform, replacing coincidences with declared dependencies is often the most valuable cleanup there is.
+## The rule: wait for the data, not for the clock
 
-## The five choices
+The simplest setup has no dependencies at all. Ingest runs at 05:00, the transformation at 05:30 and the report at 06:00, because each step usually finishes in time.
 
-A declared dependency is defined by five questions. The first three describe the edge, the last two decide what happens at run time:
+Then one day ingest is slow. The transformation runs on half a day of orders, the report runs on that, and the revenue figure is wrong. Nothing failed, so nobody is told.
 
-1. **Target:** what does a run wait for?
-2. **Scope:** where does the upstream live?
-3. **Authoring:** how is the edge written down?
-4. **Detection:** how does a run learn its upstream is ready?
-5. **Reaction:** what happens when the upstream is not ready?
+The report never depended on the orders table. It relied on a coincidence: that the table is usually ready by 06:00. So the rule is that every arrow has to be known to the system, so that the report waits for the orders table instead of for the clock. Replacing timing assumptions like this is often the most valuable cleanup in an existing platform. The five decisions below are about how to do it.
 
-The choices are independent. Any combination is possible, and each one fails in its own way.
+## 1. What exactly does the report wait for?
 
-### 1. Target: what does a run wait for?
+"Wait for the orders table" can mean three different things:
 
-- **Job:** an upstream job run has succeeded.
-- **Dataset:** an upstream dataset has been updated, and the run uses its latest state.
-- **Partitions:** specific slices of an upstream dataset for the run's period, either the same period or a window such as the last 7 days.
+- **A job:** the job that builds the table has succeeded.
+- **A table:** the table has been updated, and the report reads whatever it contains.
+- **A slice:** the part of the table for yesterday (a partition) exists.
 
-A job target is the simplest, but a successful job says nothing about the data it produced. Stephen Bailey argues in [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem) that the hard question in a growing platform is how data assets affect each other, and a graph of jobs does not answer it. Bartosz Konieczny describes the practical trade-off in [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read): waiting on data keeps pipelines decoupled, while waiting on another job enforces a strict order.
+The difference shows when you rerun. Say a bug made last Tuesday's report wrong, and you fix it and rerun Tuesday. If the report waits for a job or a table, the rerun reads the table as it is today, and "Tuesday's report" quietly includes everything since. If it waits for Tuesday's slice, the rerun produces Tuesday's report again. That only holds if every run completely replaces its own output slice instead of appending to it, which is the core rule of Maxime Beauchemin's [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a).
 
-A dataset target makes the data explicit, but reruns are not reproducible: rerunning last Tuesday uses today's data. A partition target makes reruns and backfills well defined, provided each run fully overwrites its own output partition. That rule is the core of Maxime Beauchemin's [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a).
+Waiting for a job has a second weakness: a job can succeed and still produce nothing useful. Stephen Bailey argues in [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem) that the hard question in a growing platform is how data assets affect each other, and a graph of jobs does not answer it. Bartosz Konieczny compares the two approaches in [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read): waiting on data keeps pipelines decoupled, while waiting on another job enforces a strict order.
 
-**Default:** partitions for anything time-based. Use a dataset target for small reference tables, and record which version each run used.
+**Default:** wait for slices for anything organised by date. For a small reference table, like the currency rates, wait for the table and record which version each run used.
 
-### 2. Scope: where does the upstream live?
+## 2. Who owns what you are waiting for?
 
-- **Same pipeline:** both ends are defined and deployed together.
-- **Other pipeline:** same orchestrator, separately deployed.
-- **Outside:** another team's platform, a vendor export, a file drop.
+The orders table is built in the same pipeline as the report. The currency rates are not: finance produces them, in their own system, on their own schedule. In general, the thing you wait for lives in one of three places:
 
-Each step outward loses guarantees. Inside a pipeline, the orchestrator sees both ends. Outside, it sees only the consumer, and the dependency is only as reliable as the agreement with the producer. Chad Sanderson makes the case for writing that agreement down as a data contract in [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts).
+- **The same pipeline:** defined and deployed together with the job that waits.
+- **Another pipeline:** run by the same orchestrator, but deployed separately.
+- **Outside:** another team's system, a vendor export, a file someone drops.
 
-**Default:** let code that belongs together share a pipeline, but do not merge pipelines just to avoid cross-pipeline edges. Every outside dependency gets a named owner and an agreed time by which the data is ready.
+The further away it is, the less the orchestrator knows. Inside one pipeline, it sees both sides. For the currency rates, it sees only the report, and the dependency is only as reliable as what finance promised. Chad Sanderson argues for writing that promise down as a data contract in [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts).
 
-### 3. Authoring: how is the edge written down?
+**Default:** every outside dependency has a named owner and an agreed ready time, for example "rates for day D by 07:00".
 
-- **Explicit:** someone writes "B depends on A".
-- **Inferred:** the edge is derived from code, for example from the tables a query reads.
+## 3. Who writes the arrow down?
 
-Explicit edges drift when code changes and nobody updates the graph. Inferred edges stay in sync with the code, but only cover what the parser understands. A file drop or an API call never shows up in a query.
+- **By hand:** someone states "the report depends on the orders table".
+- **Read from the code:** the orchestrator sees that the report's query selects from the orders table, and adds the arrow itself.
 
-**Default:** inferred inside transformation code, explicit at every boundary the code does not show.
+Arrows written by hand go stale: someone adds a join to the report and forgets to update the graph. Arrows read from code stay current, but they only see what is in the code. Nothing in the report's query says that the currency rates arrive from finance's system around 06:45.
 
-### 4. Detection: how does a run learn its upstream is ready?
+**Default:** read arrows from the code inside your own transformations, and write them by hand where data enters from outside.
 
-- **Push:** the upstream signals completion, and the signal starts or unblocks the downstream.
-- **Pull:** the downstream checks for the condition, by polling for a partition, a file or a status.
+## 4. How does the report find out the data is ready?
 
-Push is immediate and cheap, but the producer has to publish its completion somewhere the consumer can see. Pull needs nothing from the producer, at the cost of polling and of deciding how long to wait.
+- **It is told:** the producer announces that it is done, and that starts the next job. Ingest finishes and starts the transformation.
+- **It checks:** the waiting job looks every few minutes. The report checks whether today's currency rates are there yet.
 
-**Default:** push between jobs the orchestrator runs, pull with a timeout for everything outside.
+Being told is instant and cheap, but the producer has to announce completion somewhere the consumer listens. For the currency rates, that would mean finance changing their system. Checking needs nothing from the producer, but someone has to decide how long to keep checking.
 
-### 5. Reaction: what happens when the upstream is not ready?
+**Default:** be told between your own jobs. Check, with a deadline, for data from outside.
 
-After any waiting, a run does exactly one of three things:
+## 5. What if the data is not there in time?
 
-- **Fail:** stop and alert.
-- **Skip:** do not run, without an error.
-- **Proceed:** run on stale or partial input.
+It is 07:00, and the currency rates are still missing. The report can do one of three things:
 
-Proceed is the dangerous one. It is the coincidence from the start of this note again, now chosen on purpose, and it fails just as silently.
+- **Fail:** the report is not built, and someone is alerted.
+- **Skip:** no report today, and no alert. This is only fine if tomorrow's run covers today.
+- **Run anyway:** build the report with yesterday's rates.
 
-**Default:** wait until the agreed ready time, then fail. Skip only when the next run supersedes this one. Proceed only when the output shows how old its input is.
+Running anyway is the coincidence from the start of this note again, only chosen on purpose. It is acceptable when the result says so. Here, the report can state "converted at rates from 10 December", and a day-old exchange rate is still useful. For the orders table, running anyway would mean reporting revenue from half a day, so there the report should fail.
 
-## Example
+**Default:** fail after the deadline. Run anyway only when the output shows how old its input is.
 
-A small pipeline ingests orders, transforms them into a daily orders table, and builds a daily revenue report that joins a currency table owned by the finance team.
+## The whole pipeline
 
-| Edge | Target | Scope | Authoring | Detection | Reaction |
+With all five decisions made, the pipeline looks like this:
+
+| Arrow | Waits for | Lives | Written | Finds out by | If late |
 | --- | --- | --- | --- | --- | --- |
-| ingest to orders table | same-day partition | same pipeline | explicit | push | fail |
-| orders table to report | same-day partition | same pipeline | inferred | push | fail |
-| currency table to report | dataset | outside | explicit | pull, until 07:00 | proceed, showing the rate date |
+| ingest to orders table | yesterday's slice | same pipeline | by hand | being told | fail |
+| orders table to report | yesterday's slice | same pipeline | from code | being told | fail |
+| currency rates to report | the latest table | outside (finance) | by hand | checking until 07:00 | run anyway, show the rate date |
 
-Every choice is a default except the last one, and that deviation is deliberate: a revenue report with yesterday's exchange rates is still useful, as long as it says so.
+Every choice is a default except the last one, and that one is deliberate.
 
-## Summary
+## Checklist
 
-Declare every dependency, because a schedule offset is not one. Then make five choices per edge: target, scope, authoring, detection and reaction. The defaults are partition targets, owned boundaries, inferred edges inside code, push inside and pull outside, and failing rather than proceeding silently. Every deviation should be deliberate.
+For every arrow in a pipeline:
+
+1. Does the job wait for the data, or does it rely on timing?
+2. Does it wait for a job, a table, or the right slice of it?
+3. Who owns the data, and what did they promise?
+4. Is the arrow written by hand or read from the code?
+5. Is the job told the data is ready, or does it check?
+6. What happens when the deadline passes, and will anyone see it?
 
 ## Further reading
 
-- Maxime Beauchemin, [Functional Data Engineering: a modern paradigm for batch data processing](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a). Immutable partitions and idempotent tasks, the basis for safe backfills.
-- Stephen Bailey, [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem). Why a graph of tasks struggles with the real question: how data assets depend on each other.
+- Maxime Beauchemin, [Functional Data Engineering: a modern paradigm for batch data processing](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a). Why each run should replace its own slice of data, and how that makes reruns safe.
+- Stephen Bailey, [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem). Why a graph of jobs struggles with the real question: how data depends on data.
 - Bartosz Konieczny, [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read). Waiting on data versus waiting on another job.
-- Chad Sanderson, [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts). Turning cross-team dependencies into explicit agreements.
+- Chad Sanderson, [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts). Turning dependencies between teams into explicit agreements.
