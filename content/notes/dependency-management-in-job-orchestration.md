@@ -4,7 +4,7 @@ date: 2026-12-12
 description: What six practitioners write about how data jobs should depend on each other, summarised as eight key insights.
 ---
 
-**Bottom line:** The sources agree that dependencies should be modelled between pieces of data, not only between jobs, and that every job should be safe to rerun. Most pain they describe, from broken backfills to silent data errors, comes from jobs that cannot be rerun cleanly or from upstream data nobody agreed on.
+**TL;DR:** The sources agree that dependencies should be modelled between pieces of data, not only between jobs, and that every job should be safe to rerun. Most pain they describe, from broken backfills to silent data errors, comes from jobs that cannot be rerun cleanly or from upstream data nobody agreed on.
 
 ## Key insights
 
