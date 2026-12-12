@@ -37,7 +37,7 @@ Create `content/posts/<slug>.md`:
 ```markdown
 ---
 title: My post title
-date: 2026-12-12
+date: 2026-12-12T16:28:00+01:00
 description: One sentence shown in lists and in the page description.
 ---
 
@@ -61,7 +61,7 @@ Notes are the working space: a note is published while it is still being reviewe
 1. Move the file: `git mv content/notes/<slug>.md content/posts/<slug>.md`.
 2. In its front matter:
    - add `aliases: ["/notes/<slug>/"]`, so the old note URL redirects to the post,
-   - set `date` to the day of promotion.
+   - set `date` to the time of promotion.
 3. Push to `main`.
 
 The post appears as a new item in `/posts/index.xml` and `/index.xml`, and the note disappears from `/notes/`. Posts do not show the Claude line: it only appears under `content/notes/`.

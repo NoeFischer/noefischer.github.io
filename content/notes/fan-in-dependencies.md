@@ -1,6 +1,6 @@
 ---
 title: "Fan-in: when one table needs several upstream sources"
-date: 2026-12-12
+date: 2026-12-12T16:21:00+01:00
 description: What four practitioners write about starting a job that depends on several upstream tables, summarised as seven key insights.
 ---
 
