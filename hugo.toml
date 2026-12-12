@@ -15,7 +15,7 @@ disableKinds = ['taxonomy', 'term']
   limit = -1
 
 [params]
-  description = 'Essays and research notes by Noé Fischer.'
+  description = 'Personal blog of Noé Fischer.'
   # Sections that show up on the home page and in the site-wide feed.
   listed_sections = ['posts', 'notes']
   # Shown on the notes section pages, on every note, and in every note's feed item.
