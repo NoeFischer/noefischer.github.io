@@ -30,7 +30,7 @@ The report never depended on the orders table. It relied on a coincidence: that 
 
 The difference shows when you rerun. Say a bug made last Tuesday's report wrong, and you rerun Tuesday after the fix. If the report waits for a job or a table, the rerun reads the table as it is today, and "Tuesday's report" quietly includes everything since. If it waits for Tuesday's slice, it produces Tuesday's report again, provided every run completely replaces its own output slice instead of appending to it. That is the core rule of Maxime Beauchemin's [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a).
 
-Waiting for a job has a second weakness: a job can succeed and still produce nothing useful. Stephen Bailey argues in [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem) that the hard question is how data assets affect each other, which a graph of jobs does not answer. Bartosz Konieczny adds in [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read) that waiting on data keeps pipelines decoupled, while waiting on a job enforces a strict order.
+Waiting for a job has a second weakness: a job can succeed and still produce nothing useful. Stephen Bailey describes the bigger shift in [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): data teams have moved from debugging their DAGs to debugging their data, and a scheduler of jobs was not built for that. Bartosz Konieczny adds in [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read) that waiting on data keeps pipelines decoupled, while waiting on a job enforces a strict order.
 
 **Default:** wait for slices for anything organised by date. For a small reference table, like the currency rates, wait for the table and record which version each run used.
 
@@ -42,7 +42,7 @@ The orders table is built in the same pipeline as the report. The currency rates
 - **Another pipeline:** same orchestrator, deployed separately.
 - **Outside:** another team's system, a vendor export, a file drop.
 
-The further away it is, the less the orchestrator knows. For the currency rates, it sees only the report, so the dependency is only as reliable as what finance promised. Chad Sanderson argues for writing that promise down as a data contract in [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts).
+The further away it is, the less the orchestrator knows. For the currency rates, it sees only the report, so the dependency is only as reliable as what finance promised. Chad Sanderson argues in [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts) for writing such promises down as data contracts: API-like agreements between the engineers who produce data and the teams who consume it.
 
 **Default:** every outside dependency has a named owner and an agreed ready time, for example "rates for day D by 07:00".
 
@@ -100,6 +100,6 @@ For every arrow in a pipeline:
 ## Further reading
 
 - Maxime Beauchemin, [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a): safe reruns through replaceable slices.
-- Stephen Bailey, [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): why a graph of jobs misses how data depends on data.
+- Stephen Bailey, [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): from debugging DAGs to debugging data.
 - Bartosz Konieczny, [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read): waiting on data versus waiting on a job.
-- Chad Sanderson, [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts): dependencies between teams as explicit agreements.
+- Chad Sanderson, [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts): agreements between data producers and consumers.
