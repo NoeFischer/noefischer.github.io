@@ -1,3 +1,3 @@
-{{- with partial "claude_attribution_text.html" . }}
-<p class="attribution">{{ . }}</p>
+{{- if .Params.written_with_claude }}
+<p class="attribution">{{ site.Params.claude_attribution }}</p>
 {{- end }}

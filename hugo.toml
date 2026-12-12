@@ -18,10 +18,8 @@ disableKinds = ['taxonomy', 'term']
   description = 'Personal blog of Noé Fischer.'
   # Sections that show up on the home page and in the site-wide feed.
   listed_sections = ['posts', 'notes']
-  # Shown on every page with written_with_claude: true, and at the top of its feed item.
-  # Notes get the first line, everything else (such as a note promoted to a post) the second.
-  claude_attribution_notes = 'Research notes, written with Claude, edited by Noé'
-  claude_attribution_other = 'Written with Claude, edited by Noé'
+  # Shown on the notes section pages, on every note, and in every note's feed item.
+  claude_attribution = 'Research notes, written with Claude, edited by Noé'
 
 [[menus.main]]
   name = 'Home'
