@@ -30,6 +30,17 @@ description: What four practitioners write about starting a job that depends on 
 
 **Theory or practice.** Neo calls the approach "purely theoretical". Souza's post is a client case study with measured results.
 
+## Recommendations
+
+Points marked *(ours)* are our own suggestions. The rest come from the sources.
+
+1. **Replace fixed start times on multi-source tables with a readiness check.** The job should start when every input is ready, not at a time when they usually are. (Konieczny, Neo)
+2. **Use your platform's trigger on table updates before building a marker by hand.** List each input table directly, not a view over them. (Konieczny)
+3. **For each fan-in table, write down what happens when one input is late.** The options are wait, run and flag the result as approximate, or use the latest available data for a limited number of partitions. Decide with the people who use the table, since they live with the result. (Konieczny, Beauchemin; deciding with users is ours)
+4. **Put a time limit on waiting.** Warn first, then fail and notify the owner. (Neo)
+5. **Alert on the freshness of your own output table.** That way a stuck input shows up early, while you can still choose how to react. (Konieczny)
+6. **Check which columns each job actually reads.** Point it at the smallest upstream table that has them, so it stops waiting on work it does not need. (Souza)
+
 ## Sources
 
 - Bartosz Konieczny, [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read) (2020): data sensors versus job sensors.

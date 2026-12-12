@@ -38,6 +38,18 @@ Monitoring that jobs ran and data is fresh is common, while checking that the ou
 - **Strictness versus speed.** Even Beauchemin accepts breaking his own rules: if a dimension table lands late, joining its latest available partition can be worth it to deliver results earlier. (Beauchemin)
 - **Are backfills unavoidable?** Seattle Data Guy treats them as a necessary evil and focuses on doing them safely. He describes two camps, swapping in a fully rebuilt table versus simply rerunning the pipeline, and says the right choice depends on the infrastructure and on how strict the audit requirements are. luminousmen argues that most backfills are a symptom of missing idempotency, raw copies and correctness checks. (Seattle Data Guy, luminousmen)
 
+## Recommendations
+
+Points marked *(ours)* are our own suggestions. The rest come from the sources.
+
+1. **Make every job overwrite exactly one partition.** Start here, because it makes every later fix and rerun safe. (Beauchemin, luminousmen)
+2. **Keep an unchanged copy of all raw input.** Without it, no downstream table can be rebuilt. (Beauchemin, luminousmen)
+3. **Find tables that read their own previous partition.** Check whether they can be computed from raw input instead. (Beauchemin)
+4. **List every upstream table owned by another team.** Write down the owner and what you rely on, such as columns and arrival time. Start with the ones that have broken before. (Sanderson's data contracts; the order is ours)
+5. **Rebuild a partition from three months ago once, and time it.** The result tells you how painful your next backfill will be. (luminousmen)
+6. **Add at least one correctness check to each important table.** A check that the job ran is not enough. (luminousmen, Bailey)
+7. **Within a team, wait on the job. Across teams, wait on the data.** Inside a team the tight coupling is cheap. Across teams, waiting on data lets the producer change without breaking you. *(ours, based on Konieczny's trade-off)*
+
 ## Sources
 
 - Maxime Beauchemin, [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a) (2018): idempotent jobs, immutable partitions, past dependencies, late data.
