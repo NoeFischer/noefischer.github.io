@@ -1,12 +1,11 @@
-{{- /* Renders a list of pages. Context: a slice of pages. */}}
-{{- range . }}
-<section class="page_list_item">
-  <h3><a class="read-more" href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
-  {{- with .Date }}{{ if not .IsZero }}
-  <time datetime="{{ .Format "2006-01-02" }}">{{ .Format "January 2, 2006" }}</time>
-  {{- end }}{{ end }}
-  {{- with .Description }}
-  <p>{{ . }}</p>
+{{- /* Renders a list of pages as "date  title". Context: a slice of pages. */}}
+<ul class="page_list">
+  {{- range . }}
+  <li>
+    {{- if not .Date.IsZero }}
+    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+    {{- end }}
+    <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+  </li>
   {{- end }}
-</section>
-{{- end }}
+</ul>
