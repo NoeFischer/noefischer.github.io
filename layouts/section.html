@@ -12,10 +12,15 @@
   </article>
   {{- end }}
 
-  {{- if .RegularPages }}
+  {{- /* Series with reading_order: true list oldest first. */}}
+  {{- $section_pages := .RegularPages }}
+  {{- if .Params.reading_order }}
+    {{- $section_pages = .RegularPages.ByDate }}
+  {{- end }}
+  {{- if $section_pages }}
   <article>
     <h2>Entries</h2>
-    {{ partial "page_list.html" .RegularPages }}
+    {{ partial "page_list.html" $section_pages }}
   </article>
   {{- else if not .Sections }}
   <article>

@@ -59,6 +59,8 @@ Every page under `content/notes/` automatically gets `written_with_claude: true`
 
 To start a new series, add a folder such as `content/notes/<series>/` with an `_index.md` containing a `title` and `description`. It gets its own page and its own feed at `/notes/<series>/index.xml`.
 
+Series pages list notes in reading order (oldest first) when the series' `_index.md` has `reading_order: true`, as the orchestration series does. The `date` in each note's front matter sets the order. Feeds always list the newest first.
+
 ## RSS feeds
 
 Feeds contain the full content of each item.
