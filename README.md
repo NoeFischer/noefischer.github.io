@@ -54,6 +54,18 @@ Create `content/notes/<slug>.md` with the same front matter as a post.
 
 Every page under `content/notes/` automatically gets `written_with_claude: true` through the `cascade` in `content/notes/_index.md`. That shows the line "Research notes, written with Claude, edited by Noé" on the page and at the top of its RSS item. You do not need to add anything to the note itself. The text of that line is set in `hugo.toml` as `claude_attribution`.
 
+Notes are the working space: a note is published while it is still being reviewed and refined. When it is finished, promote it to a post.
+
+## Promote a note to a post
+
+1. Move the file: `git mv content/notes/<slug>.md content/posts/<slug>.md`.
+2. In its front matter:
+   - add `aliases: ["/notes/<slug>/"]`, so the old note URL redirects to the post,
+   - set `date` to the day of promotion.
+3. Push to `main`.
+
+The post appears as a new item in `/posts/index.xml` and `/index.xml`, and the note disappears from `/notes/`. Posts do not show the Claude line: it only appears under `content/notes/`.
+
 ## RSS feeds
 
 Feeds contain the full content of each item.
