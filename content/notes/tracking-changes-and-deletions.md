@@ -1,6 +1,6 @@
 ---
 title: Tracking changes and deletions between jobs
-date: 2026-12-12
+date: 2026-12-12T16:28:00+01:00
 description: What six practitioners write about how a job learns what changed upstream, and why deletions are the hard part, summarised as seven key insights.
 ---
 

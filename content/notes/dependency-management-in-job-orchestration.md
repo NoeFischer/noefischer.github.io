@@ -1,6 +1,6 @@
 ---
 title: Dependency management in job orchestration
-date: 2026-12-12
+date: 2026-12-12T11:10:00+01:00
 description: What six practitioners write about how data jobs should depend on each other, summarised as eight key insights.
 ---
 
