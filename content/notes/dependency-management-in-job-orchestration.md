@@ -2,7 +2,6 @@
 title: Dependency management in job orchestration
 date: 2026-12-12
 description: Six independent questions that describe how any orchestrator handles dependencies between data jobs.
-draft: true
 ---
 
 An orchestrator does two things: it runs jobs, and it decides when they are allowed to run. The first part is mostly solved. The second part is dependency management, and it is where pipelines get slow, wrong or stuck. Most orchestrators can be compared without naming a single feature, by asking how they answer a small set of questions about dependencies.
@@ -71,6 +70,19 @@ Take a small pipeline: ingest orders from the shop database, transform them into
 | currency table to report | asset | across teams | explicit | latest available | pull | degrade, with data age shown |
 
 Written down like this, the risky edge is obvious. It is the one that crosses a team boundary, binds to "latest available" and degrades on failure, so the report needs to show which currency snapshot it used, and the two teams need to agree on when that table is ready.
+
+## Defaults for a new platform
+
+The axes describe options. When building a platform, these defaults avoid most dependency problems, and each exception should be a deliberate choice:
+
+- **Unit:** partitions for anything time-based, whole assets only for small reference tables. Backfills and late data then become operations on single partitions.
+- **Scope:** keep edges inside one pipeline where you can. Every edge that crosses a team boundary gets a named owner on the other side and an agreed time by which the data is ready.
+- **Declaration:** explicit or inferred, never implicit. A schedule offset ("run at 06:00, the load is usually done by then") is not a dependency.
+- **Mapping:** same period by default, and every run fully overwrites its own output partition. Use windows only when the logic needs them, and "latest available" only for reference data, recording which snapshot was used.
+- **Satisfaction:** push between jobs the orchestrator runs. Pull, with a timeout, for upstreams it does not control. Use a clock only for true sources, such as an extract that runs at a fixed time.
+- **Failure:** wait, then fail and alert. Degrade only where the output shows its data age.
+
+To review an existing platform, list its edges, fill in the six columns as in the table above, and treat every implicit declaration and every unannounced degrade as a defect.
 
 ## Summary
 

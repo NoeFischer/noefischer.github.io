@@ -39,13 +39,12 @@ Create `content/posts/<slug>.md`:
 title: My post title
 date: 2026-12-12
 description: One sentence shown in lists and in the page description.
-draft: true
 ---
 
 Write the post in Markdown here.
 ```
 
-Remove `draft: true` (or set it to `false`) when it is ready to publish. Drafts are not built and do not appear in feeds.
+Pushing it to `main` publishes it. To keep a file unpublished for now, add `draft: true` to its front matter: drafts are not built and do not appear in feeds.
 
 You can also let Hugo create the file for you: `hugo new content posts/<slug>.md`.
 
