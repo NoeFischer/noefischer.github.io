@@ -1,30 +1,11 @@
 {{ define "main" }}
-  <article>
-    <h1>{{ .Title }}</h1>
-    {{ partial "attribution.html" . }}
-    {{ .Content }}
-  </article>
+  <h1>{{ .Title }}</h1>
+  {{ partial "attribution.html" . }}
+  {{ .Content }}
 
-  {{- with .Sections }}
-  <article>
-    <h2>Series</h2>
+  {{- with .RegularPages }}
     {{ partial "page_list.html" . }}
-  </article>
-  {{- end }}
-
-  {{- /* Series with reading_order: true list oldest first. */}}
-  {{- $section_pages := .RegularPages }}
-  {{- if .Params.reading_order }}
-    {{- $section_pages = .RegularPages.ByDate }}
-  {{- end }}
-  {{- if $section_pages }}
-  <article>
-    <h2>Entries</h2>
-    {{ partial "page_list.html" $section_pages }}
-  </article>
-  {{- else if not .Sections }}
-  <article>
+  {{- else }}
     <p>Nothing published here yet.</p>
-  </article>
   {{- end }}
 {{ end }}
