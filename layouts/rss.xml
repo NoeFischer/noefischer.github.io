@@ -1,0 +1,49 @@
+{{- /*
+  One feed template for every feed on the site.
+  Differences from Hugo's embedded template:
+  - full post content instead of the summary
+  - the home feed only lists pages from site.Params.listed_sections
+  - section feeds include pages of nested sections (e.g. /notes/ includes /notes/orchestration/)
+  - notes items start with the Claude attribution line
+*/ -}}
+{{- $feed_pages := slice }}
+{{- if .IsHome }}
+  {{- $feed_pages = where site.RegularPages "Section" "in" site.Params.listed_sections }}
+{{- else }}
+  {{- $feed_pages = .RegularPagesRecursive }}
+{{- end }}
+{{- $limit := site.Config.Services.RSS.Limit }}
+{{- if ge $limit 1 }}
+  {{- $feed_pages = $feed_pages | first $limit }}
+{{- end }}
+{{- $feed_title := site.Title }}
+{{- if not .IsHome }}{{ $feed_title = printf "%s · %s" .Title site.Title }}{{ end }}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{{ $feed_title }}</title>
+    <link>{{ .Permalink }}</link>
+    <description>{{ or .Description site.Params.description }}</description>
+    <generator>Hugo</generator>
+    <language>{{ site.Language.Locale }}</language>
+    {{- with $feed_pages }}
+    <lastBuildDate>{{ (index .ByLastmod.Reverse 0).Lastmod.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</lastBuildDate>
+    {{- end }}
+    {{- with .OutputFormats.Get "rss" }}
+    {{ printf "<atom:link href=%q rel=\"self\" type=%q />" .Permalink .MediaType | safeHTML }}
+    {{- end }}
+    {{- range $feed_pages }}
+    {{- $item_html := string .Content }}
+    {{- if .Params.written_with_claude }}
+      {{- $item_html = printf "<p><em>%s</em></p>\n%s" site.Params.claude_attribution $item_html }}
+    {{- end }}
+    <item>
+      <title>{{ .Title }}</title>
+      <link>{{ .Permalink }}</link>
+      <pubDate>{{ .PublishDate.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</pubDate>
+      <guid>{{ .Permalink }}</guid>
+      <description>{{ $item_html | transform.XMLEscape | safeHTML }}</description>
+    </item>
+    {{- end }}
+  </channel>
+</rss>

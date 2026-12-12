@@ -1,0 +1,11 @@
+{{- /* Renders a list of pages as "date  title". Context: a slice of pages. */}}
+<ul class="page_list">
+  {{- range . }}
+  <li>
+    {{- if not .Date.IsZero }}
+    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+    {{- end }}
+    <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+  </li>
+  {{- end }}
+</ul>

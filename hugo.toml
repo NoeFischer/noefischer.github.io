@@ -1,0 +1,47 @@
+baseURL = 'https://noefischer.github.io/'
+locale = 'en'
+title = 'Noé Fischer'
+
+# No tags or categories on this site.
+disableKinds = ['taxonomy', 'term']
+
+[outputs]
+  home = ['html', 'rss']
+  section = ['html', 'rss']
+  page = ['html']
+
+[services.rss]
+  # -1 means every item goes into the feed.
+  limit = -1
+
+[params]
+  description = 'Personal blog of Noé Fischer.'
+  # Sections that show up on the home page and in the site-wide feed.
+  listed_sections = ['posts', 'notes']
+  # Shown on the notes section pages, on every note, and in every note's feed item.
+  claude_attribution = 'Research notes, written with Claude, edited by Noé'
+
+[[menus.main]]
+  name = 'Home'
+  pageRef = '/'
+  weight = 10
+
+[[menus.main]]
+  name = 'Posts'
+  pageRef = '/posts'
+  weight = 20
+
+[[menus.main]]
+  name = 'Notes'
+  pageRef = '/notes'
+  weight = 30
+
+[[menus.main]]
+  name = 'About'
+  pageRef = '/about'
+  weight = 40
+
+[markup.highlight]
+  # Emit CSS classes instead of inline colors, so code blocks use the
+  # plain pre/code styles from static/assets/styles.css.
+  noClasses = false

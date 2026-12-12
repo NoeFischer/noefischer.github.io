@@ -1,0 +1,16 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}</title>
+<meta name="description" content="{{ or .Description site.Params.description }}" />
+<link rel="stylesheet" href="{{ "assets/styles.css" | relURL }}" />
+{{- /* Site-wide feed on every page. */}}
+{{- with site.Home.OutputFormats.Get "rss" }}
+<link rel="alternate" type="application/rss+xml" href="{{ .Permalink }}" title="{{ site.Title }}" />
+{{- end }}
+{{- /* Feed of the section this page belongs to, if it is not the home page. */}}
+{{- $section := .CurrentSection }}
+{{- if not $section.IsHome }}
+  {{- with $section.OutputFormats.Get "rss" }}
+<link rel="alternate" type="application/rss+xml" href="{{ .Permalink }}" title="{{ $section.Title }} · {{ site.Title }}" />
+  {{- end }}
+{{- end }}
