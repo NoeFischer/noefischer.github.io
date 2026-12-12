@@ -1,105 +1,62 @@
 ---
 title: Dependency management in job orchestration
 date: 2026-12-12
-description: How data jobs should wait for each other, explained on one small pipeline. One rule and five decisions, each with a default.
+description: Most dependency problems come from waiting on a stand-in for the data instead of the data itself. An argument in six claims.
 ---
 
-Every morning, a revenue report should show yesterday's sales. It reads an orders table, which a transformation job builds from data ingested from the shop database. It also converts currencies, using a rates table that the finance team maintains.
+Most problems in job orchestration are dependency problems, and most dependency problems have the same cause: a job waits for a stand-in instead of for the thing it actually needs. A clock time stands in for "the input is ready". A successful upstream job stands in for "the input is complete". The current state of a table stands in for "the input for the period I am computing". Each stand-in is usually right, and that is exactly what makes it dangerous: when it is wrong, nothing fails.
 
-```text
-shop database --> ingest --> orders table --> revenue report
-                                                 ^
-finance team ---> currency rates ----------------+
-```
+My argument is that a dependency should point as directly as possible at the data a run needs, and that wherever it cannot, the gap should be explicit. The six claims below apply that idea to each decision an orchestrator forces on you. Together they cover what a dependency is: what it waits for, where that lives, how it is recorded, how readiness is detected, and what happens when readiness never comes.
 
-Each arrow is a dependency: the job on the right should only run once the thing on the left is ready. Dependency management means deciding, for every arrow, what "ready" means, how the job finds out, and what happens when it is not. This note covers one rule, then five decisions, all on this pipeline.
+## 1. Depend on data, not on the clock
 
-## The rule: wait for the data, not for the clock
+A job scheduled for 06:00 because its input is usually ready by 05:30 has no dependency on that input. It has a timing assumption. The assumption holds on most days, so it survives code review and testing, and it fails only on the days when something upstream is slow. On those days the job runs on incomplete input and succeeds, because from its point of view nothing is wrong.
 
-The simplest setup has no dependencies at all: ingest runs at 05:00, the transformation at 05:30 and the report at 06:00, because each step usually finishes in time. Then one day ingest is slow. The transformation runs on half a day of orders, the report on that, and revenue is wrong. Nothing failed, so nobody is told.
+This is the strongest claim in the note, and the others build on it. A dependency the system does not know about cannot be waited on, checked, or reported. Converting timing assumptions into declared dependencies is therefore not a refinement but the precondition for everything else, and in an existing platform it is often the most valuable cleanup available.
 
-The report never depended on the orders table. It relied on a coincidence: that the table is usually ready by 06:00. The rule: every arrow must be known to the system, so the report waits for the orders table, not for the clock. In an existing platform, replacing such timing assumptions is often the most valuable cleanup.
+## 2. Depend on the slice of data, not on the job or the table
 
-## 1. What exactly does the report wait for?
+Once a dependency is declared, the question is what it points at. Pointing at an upstream job is the most common choice and the weakest one. A job's success is a statement about a process, while the downstream needs a statement about data. A job can succeed and write nothing, or write the wrong day.
 
-"Wait for the orders table" can mean three different things:
+Pointing at a table is better, but it binds the run to whatever state the table has when the run starts. That is harmless for today's run and wrong for every rerun: recomputing last Tuesday reads today's table. Pointing at the partition for the period being computed fixes this, provided each run fully overwrites its own output partition. Maxime Beauchemin makes this the core of [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a): idempotent tasks that overwrite their partition are what make backfills safe.
 
-- **A job:** the job that builds the table has succeeded.
-- **A table:** the table has been updated, and the report reads whatever it contains.
-- **A slice:** the part of the table for yesterday (a partition) exists.
+Others draw related distinctions. Bartosz Konieczny shows in [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read) that waiting on data keeps pipelines decoupled, while waiting on a job enforces a strict order, and he treats the choice as a trade-off rather than a rule. Stephen Bailey describes the broader shift in [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): data teams have moved from debugging their DAGs to debugging their data, and a scheduler of jobs was not built for that.
 
-The difference shows when you rerun. Say a bug made last Tuesday's report wrong, and you rerun Tuesday after the fix. If the report waits for a job or a table, the rerun reads the table as it is today, and "Tuesday's report" quietly includes everything since. If it waits for Tuesday's slice, it produces Tuesday's report again, provided every run completely replaces its own output slice instead of appending to it. That is the core rule of Maxime Beauchemin's [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a).
+The exception is small reference data, such as exchange rates, where a run reasonably takes the latest version. Even then the run should record which version it used, so the stand-in is at least visible.
 
-Waiting for a job has a second weakness: a job can succeed and still produce nothing useful. Stephen Bailey describes the bigger shift in [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): data teams have moved from debugging their DAGs to debugging their data, and a scheduler of jobs was not built for that. Bartosz Konieczny adds in [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read) that waiting on data keeps pipelines decoupled, while waiting on a job enforces a strict order.
+## 3. The further away the data lives, the more the promise has to be written down
 
-**Default:** wait for slices for anything organised by date. For a small reference table, like the currency rates, wait for the table and record which version each run used.
+Inside one pipeline, the orchestrator sees both sides of a dependency and can enforce it. Across pipelines it still sees both sides but no longer deploys them together. Outside the orchestrator, in another team's system or a vendor's export, it sees only the consumer. There, the dependency is only as reliable as what the producer promised, and an unwritten promise is another stand-in.
 
-## 2. Who owns what you are waiting for?
+The consequence is that distance should raise the bar for explicitness. Every dependency on data from outside needs a named owner and an agreed time by which the data is ready. Chad Sanderson argues in [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts) for formalising such promises as data contracts: API-like agreements between the engineers who produce data and the teams who consume it.
 
-The orders table is built in the same pipeline as the report. The currency rates come from finance's own system, on their schedule. In general, what you wait for lives in one of three places:
+## 4. Let the code declare dependencies wherever the code knows them
 
-- **The same pipeline:** deployed together with the job that waits.
-- **Another pipeline:** same orchestrator, deployed separately.
-- **Outside:** another team's system, a vendor export, a file drop.
+A dependency can be written down by hand or derived from the code, for example from the tables a query reads. Hand-written dependencies are a second copy of information the code already contains, and second copies drift: someone adds a join and forgets the graph. Derived dependencies cannot drift, because they are the code.
 
-The further away it is, the less the orchestrator knows. For the currency rates, it sees only the report, so the dependency is only as reliable as what finance promised. Chad Sanderson argues in [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts) for writing such promises down as data contracts: API-like agreements between the engineers who produce data and the teams who consume it.
+Derivation has a limit, though. A query knows which table it reads but not where that table comes from or when it arrives. So the rule is not "derive everything" but "derive what the code knows, and write down by hand only what it cannot know", which in practice means the boundaries where data enters from outside.
 
-**Default:** every outside dependency has a named owner and an agreed ready time, for example "rates for day D by 07:00".
+## 5. Producers should announce readiness, and consumers should check only what they cannot be told
 
-## 3. Who writes the arrow down?
+There are two ways for a job to learn that its input is ready: the producer announces it, or the consumer checks for it. Announcing is immediate and exact, but it requires the producer to publish its completion somewhere the consumer can see. Checking requires nothing from the producer, but it costs polling and forces a decision about how long to wait.
 
-- **By hand:** someone states "the report depends on the orders table".
-- **Read from the code:** the orchestrator sees that the report's query selects from the orders table, and adds the arrow itself.
+Between jobs you control, there is no reason to check: the producer can announce. Checking is the right tool only where the producer cannot be changed, which is again the outside boundary. There it should always come with a deadline, because a check without one turns a late input into a job that waits forever.
 
-Arrows written by hand go stale when someone adds a join and forgets the graph. Arrows read from code stay current, but only see the code: nothing in the report's query says the currency rates arrive from finance around 06:45.
+## 6. A missing input should stop the run, unless the output admits it
 
-**Default:** read arrows from the code inside your own transformations, and write them by hand where data enters from outside.
+When the deadline passes and the input is still missing, a run can fail, skip, or proceed with stale input. Failing is loud and safe. Skipping is acceptable only when the next run supersedes this one. Proceeding is the timing assumption from the first claim, now chosen deliberately, and it fails just as silently.
 
-## 4. How does the report find out the data is ready?
+That does not make proceeding wrong. A report converted at yesterday's exchange rates can be more useful than no report. But it is only acceptable when the output says so, for example by stating the date of the rates it used. Without that, the consumer is back to trusting a stand-in without knowing it.
 
-- **It is told:** the producer announces it is done, which starts the next job. Ingest finishes and starts the transformation.
-- **It checks:** the waiting job looks every few minutes, like the report checking for today's currency rates.
+## Conclusion
 
-Being told is instant, but the producer has to announce completion somewhere the consumer listens: for the currency rates, finance would have to change their system. Checking needs nothing from the producer, but someone must decide how long to keep checking.
+Each of these claims removes a stand-in or makes one visible. Declared dependencies replace clock times. Partitions replace jobs and tables. Written agreements replace unwritten promises at team boundaries. Derived dependencies replace hand-kept copies. Announcements replace guessing, and deadlines and visible data age replace silent waiting and silent staleness.
 
-**Default:** be told between your own jobs. Check, with a deadline, for data from outside.
-
-## 5. What if the data is not there in time?
-
-It is 07:00, and the currency rates are still missing. The report can do one of three things:
-
-- **Fail:** no report, and someone is alerted.
-- **Skip:** no report and no alert, which is only fine if tomorrow's run covers today.
-- **Run anyway:** build the report with yesterday's rates.
-
-Running anyway is the coincidence from the start of this note, chosen on purpose. It is acceptable when the result says so: the report can state "converted at rates from 10 December", and a day-old rate is still useful. For missing orders, running anyway would report half a day of revenue, so there the report should fail.
-
-**Default:** fail after the deadline. Run anyway only when the output shows how old its input is.
-
-## The whole pipeline
-
-| Arrow | Waits for | Lives | Written | Finds out by | If late |
-| --- | --- | --- | --- | --- | --- |
-| ingest to orders table | yesterday's slice | same pipeline | by hand | being told | fail |
-| orders table to report | yesterday's slice | same pipeline | from code | being told | fail |
-| currency rates to report | the latest table | outside (finance) | by hand | checking until 07:00 | run anyway, show the rate date |
-
-Every choice is a default except the last, which is deliberate.
-
-## Checklist
-
-For every arrow in a pipeline:
-
-1. Does the job wait for the data, or does it rely on timing?
-2. Does it wait for a job, a table, or the right slice of it?
-3. Who owns the data, and what did they promise?
-4. Is the arrow written by hand or read from the code?
-5. Is the job told the data is ready, or does it check?
-6. What happens when the deadline passes, and will anyone see it?
+A useful way to review a pipeline follows directly: for every dependency, ask what it actually waits for, and what it waits for instead. Wherever those two answers differ, the pipeline is trusting a stand-in, and that is where it will eventually be wrong without telling anyone.
 
 ## Further reading
 
-- Maxime Beauchemin, [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a): safe reruns through replaceable slices.
-- Stephen Bailey, [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): from debugging DAGs to debugging data.
+- Maxime Beauchemin, [Functional Data Engineering](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a): safe reruns through idempotent, partition-overwriting tasks.
 - Bartosz Konieczny, [Managing task dependencies: data or triggering?](https://www.waitingforcode.com/big-data-problems-solutions/managing-task-dependencies-data-triggering/read): waiting on data versus waiting on a job.
+- Stephen Bailey, [Airflow's Problem](https://stkbailey.substack.com/p/airflows-problem): from debugging DAGs to debugging data.
 - Chad Sanderson, [The Rise of Data Contracts](https://dataproducts.substack.com/p/the-rise-of-data-contracts): agreements between data producers and consumers.
