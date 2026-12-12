@@ -138,6 +138,27 @@ figcaption p {
   font-size: 0.9rem;
 }
 
+table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--text_strong);
+}
+
 hr {
   border: none;
   border-top: 1px solid var(--border);
