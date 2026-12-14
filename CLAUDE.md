@@ -1,6 +1,6 @@
 # Notes for Claude
 
-- No drafts: new posts and notes are written without `draft: true`. They go into a PR that Noé reviews, and they are refactored there (restructure, do not just append sections). Merge only when Noé explicitly says so.
+- No drafts: new posts and notes are written without `draft: true`. They go into a PR, and later changes are refactored there (restructure, do not just append sections). Before merging, review the PR: read the full diff, check it against the rules in this file, and check every claim against its source. Fix what the review finds, then merge without waiting for Noé.
 - No em dashes anywhere in content or README.
 - Use snake_case for custom names (front matter params, template variables, CSS classes).
 - Dates include the time (e.g. `2026-12-12T16:28:00+01:00`) so that pieces published on the same day list newest first. Never use a time in the future: Hugo does not publish future-dated pages.
