@@ -27,7 +27,8 @@ There is no external theme. The layouts live in `layouts/` and the styles in `st
 │   ├── rss.xml                     # All RSS feeds, with full content
 │   └── _partials/                  # head, nav, footer, attribution, page_list
 ├── static/assets/                  # styles.css and images, served at /assets/
-└── .github/workflows/hugo.yml      # Build and deploy to GitHub Pages
+├── scripts/check_site.py           # Automated checks, run in CI before deploying
+└── .github/workflows/hugo.yml      # Check, build and deploy to GitHub Pages
 ```
 
 ## Add a post
@@ -90,12 +91,33 @@ and open <http://localhost:1313>. The page reloads when you save a file. To incl
 
 To check a full production build, run `hugo build`. The output goes to `public/`, which is ignored by git.
 
+## Checks
+
+`scripts/check_site.py` checks the rules in `CLAUDE.md` that a script can decide. It runs in two parts:
+
+| Command | What it checks |
+| --- | --- |
+| `python3 scripts/check_site.py source` | Front matter: title, description, date with time and offset, no future dates, no `draft: true`, snake_case keys, the Claude line only through the notes cascade. No em dashes in content or README. snake_case CSS classes and template variables. Research note format: TL;DR of 2 to 3 sentences, the four sections in order, 5 to 8 numbered key insights with sources in parentheses, 4 to 7 recommendations that are attributed or marked *(ours)*, source lines with author, linked title and year, 600 to 1000 words without the sources. |
+| `python3 scripts/check_site.py built public` | The three feeds are RSS 2.0 with complete items and one item per page. Every internal link and asset in the built pages exists. |
+
+To run them locally (needs Python 3 and PyYAML):
+
+```bash
+python3 scripts/check_site.py source
+```
+
+```bash
+hugo build --panicOnWarning && python3 scripts/check_site.py built public
+```
+
+What a script cannot decide stays a manual review: whether each claim matches its source, whether every source was really opened, whether own views stay out of the summary sections, and whether the wording is short and plain.
+
 ## Deploy
 
 Deployment runs through GitHub Actions (`.github/workflows/hugo.yml`):
 
-- Every pull request builds the site, so a broken build shows up as a failed check before merging. Pull requests are never deployed.
-- Every push to `main` builds the site and deploys it to GitHub Pages.
+- Every pull request runs the checks and builds the site, so a problem shows up as a failed check before merging. Pull requests are never deployed.
+- Every push to `main` runs the checks, builds the site and deploys it to GitHub Pages. If a check or the build fails, nothing is deployed.
 - You can also start a run by hand from the Actions tab.
 
 One time setup: in the repository on GitHub, go to Settings > Pages and set Source to "GitHub Actions".
