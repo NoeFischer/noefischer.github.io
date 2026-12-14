@@ -1,53 +1,55 @@
 ---
 title: One workspace, many repos
 date: 2026-12-14T10:15:00+01:00
-description: What five practitioners and the Claude Code and VS Code docs say about giving a coding agent the context of several separate repositories in one session, and where its rules should live.
+description: What three practitioners and the VS Code and GitHub docs say about giving GitHub Copilot the context of several separate repositories in one VS Code window, and where its instructions should live.
 ---
 
-**TL;DR:** Without a monorepo, the usual answer is a parent folder that holds all repos, with the agent started there and a short rules file at each level. Adding repos to a session is not the same as loading their rules, so check what actually loads. Shared standards should live in one versioned place, not as copies in every repo.
+**TL;DR:** With GitHub Copilot in VS Code, the usual answer is a multi-root workspace: one `.code-workspace` file that opens every repo, plus a small repo that holds only the shared Copilot files. Each repo keeps a short instructions file of its own. Which files Copilot reads depends on the harness and the surface, so check what actually loads.
 
 ## Key insights
 
-**1. Shared rules belong in a parent folder, because the agent reads upward.** Claude Code reads the `CLAUDE.md` in the folder where it starts and in every folder above it. It reads a subfolder's file only when it works on files there. Japhet relies on this: start in any repo below a shared parent folder, and the parent's rules come along. Starting in the parent folder itself gives access to every repo, with each repo's rules loaded when needed. (Claude Code docs, Japhet)
+**1. A multi-root workspace puts every repo in front of Copilot in one window.** Bradshaw's team lists more than 15 repos in one `.code-workspace` file. Search then finds a message type across producers and consumers, and Copilot sees both sides of a contract at once. Westgaard calls this the cheapest path and the one to try first, and says it works at two to five closely linked repos. (Bradshaw, Westgaard)
 
-**2. Rules work best in layers, each adding only what the others lack.** Japhet uses three: the whole organisation, a team or product, and the single repo. Gray uses a similar split: personal preferences in the home folder, the employer's conventions in a work folder, and the current repo's state in the repo. The root file is read in every session, so both keep it short. (Japhet, Gray)
+**2. Shared conventions can live in a repo that holds only Copilot files.** Bradshaw's shared repo has no code. It holds a `.github/copilot-instructions.md`, path instructions, skills, custom agents, prompt files and hooks, and is added as a folder in the workspace. The workspace file lives in that repo too, and is updated in the same pull request that adds a new repo. Westgaard reports several teams using the same pattern. (Bradshaw, Westgaard)
 
-**3. The parent folder can be a small repo of its own.** Japhet calls it a bootstrap repo. It holds no code, only the rules files, a manifest of all repos with a one-line description each, and scripts that run across them. The other repos are cloned inside it but ignored by its git. Japhet stopped listing repos in the rules files because such lists go stale, and points to the manifest instead. (Japhet)
+**3. The shared instructions file works best as a routing table.** Bradshaw's file describes the architecture, lists cross-repo conventions and the available skills, and points to each repo's own instructions. Each repo's file holds its build commands, conventions and known pitfalls. Bradshaw warns that very large files can hit context limits, so the shared file is "a routing table, not an encyclopedia". (Bradshaw)
 
-**4. Adding a repo to a session does not load its rules.** Repos added with `--add-dir` give Claude Code access to their files, but their `CLAUDE.md` loads only if an environment variable is set. Repos added through the `additionalDirectories` setting never load it. Keima found that Claude Code on the web sets that variable by default, so the same setup behaves differently there. In VS Code, which files load depends on the agent you select, and some lookups are off by default. (Claude Code docs, VS Code docs, Keima)
+**4. The harness decides which files load, not the model.** In the Copilot harness, project rules go in `.github/copilot-instructions.md` or `AGENTS.md`, and rules for some paths go in `.github/instructions/*.instructions.md` with an `applyTo` pattern. Personal rules go in `~/.copilot/copilot-instructions.md`. The older Local harness has extra settings such as parent repository discovery, but it will be removed by February 2027. The `chat.instructionsFilesLocations` setting still adds folders, but Copilot CLI and the Copilot app do not read editor settings. (VS Code docs)
 
-**5. Only instructions travel up the folder tree, not settings.** Claude Code does not inherit `.claude/settings.json` from parent folders. mk668a lists what breaks when each repo's `.claude/` folder is copied up into the parent: hooks run in the wrong folder, one repo's deny rule blocks every other repo, and environment values collide. The tool mk668a built instead runs a separate Claude Code session inside each repo and lets the parent session hand out the work. (Claude Code docs, mk668a)
+**5. Copilot in VS Code combines instruction files without an order.** The docs say there is no precedence between user and repository files in VS Code, so the advice is to avoid rules that contradict each other. Only Copilot Chat on github.com has an order: personal, then repository, then organization. (VS Code docs, GitHub docs)
 
-**6. Copies of shared rules drift, and links break.** Gray first linked a shared rules folder into each repo with a setup script. Paths moved, and broken links later turned up in every repo. Gray now keeps all rules in one dotfiles repo that wires them up per machine. Claude Code's docs offer user-level rules, which apply to every project on the machine, and plugins for skills that need their own versions across repos. Waselnuk suggests one short baseline file in a template repo, with a bot that opens a pull request in every repo when it changes. (Gray, Claude Code docs, Waselnuk)
+**6. Organization instructions do not reach Copilot Chat in VS Code.** Owners of organizations on Copilot Business or Enterprise can set them on GitHub. GitHub's support table lists them for chat, the cloud agent and code review on github.com, but not for Copilot Chat in VS Code. The VS Code docs warn not to assume that signing in makes them available to every harness. (GitHub docs, VS Code docs)
 
-**7. Secrets and work in progress do not belong in shared files.** Gray splits each level into committed files and ignored files. Account IDs and the state of the current ticket stay local, while reusable patterns are committed. (Gray)
+**7. Spaces and MCP widen context beyond the editor, with limits.** A Copilot Space gathers whole repos, files, issues and notes for chat on github.com. It searches attached repos rather than loading them, and only sees the main branch. In the IDE, a Space is reached through the GitHub MCP server, and repository sources are not supported there. The cloud agent works in one repo, and Westgaard describes giving it read access to sibling repos through an MCP server and a token. (Westgaard, GitHub docs)
+
+**8. Every hand-kept list drifts.** Westgaard notes that the workspace folders, the Space sources and the token scope are all lists someone writes from memory, and nothing warns when they go stale. Japhet stopped listing repos in rules files for the same reason and points to a single manifest instead. Bradshaw keeps drift down by changing instructions in the same pull request as the convention. (Westgaard, Japhet, Bradshaw)
 
 ## Where sources disagree
 
-**Where to start the session.** Japhet and Gray start in the repo they work on and get the shared layers from the folders above. mk668a starts in the parent folder and hands each task to a separate session inside the right repo, so that its hooks and permissions stay intact.
+**Whether the shared file loads by itself.** Bradshaw says VS Code picks up the shared repo's instructions automatically because it is a workspace folder. The VS Code docs give no rules for multi-root workspaces and say that saving a file does not prove the agent uses it.
 
-**Where shared rules live.** Japhet keeps them in a bootstrap repo the team shares. Gray keeps them in personal dotfiles. Waselnuk copies a baseline into every repo with a bot.
+**Overrides or a merge.** Bradshaw describes repo files as overriding the shared defaults, like `.editorconfig`. The docs say Copilot combines them with no order.
 
-**How far files go.** Waselnuk argues that at hundreds of repos, files cannot say who owns what or why a decision was made, and that a central context layer over all repos is needed. Unblocked, where Waselnuk works, sells such a layer.
+**Curate or derive.** Bradshaw maintains the lists by hand and calls it a few minutes per pull request. Westgaard argues they should be generated from a dependency graph. Westgaard builds a product that does this.
 
 ## Recommendations
 
 Points marked *(ours)* are our own suggestions. The rest come from the sources.
 
-1. **Create a small workspace repo as the parent folder.** Clone the model and report repos inside it, ignored by its git, and keep a manifest with one line per repo. (Japhet)
-2. **Keep the root file to a map and the rules that apply everywhere.** (Japhet, Gray) Put the semantic model and report standards in separate rules files that load only for matching paths. (Claude Code docs) In Power BI projects, patterns such as `**/*.SemanticModel/**` and `**/*.Report/**` fit. *(ours)*
-3. **Give each repo a short file of its own for its quirks.** For example, which model it is, its exceptions and how to validate it. (Japhet)
-4. **Start in the parent folder for work across repos, and in one repo for work inside it.** (Claude Code docs) In VS Code, open that folder as a normal folder rather than adding repos to a multi-folder workspace, so you do not depend on how each agent handles several folders. *(ours)*
-5. **Test what loads.** Put a different code word in each rules file and ask the agent to list the codes it knows. (Keima) Repeat after changing tools or settings. *(ours)*
-6. **Keep personal habits in your user-level file, and workspace IDs or secrets in ignored files.** (Gray)
-7. **Package the standards as a plugin once they settle.** Then every machine and teammate gets the same version. (Claude Code docs)
+1. **Create a shared repo with only Copilot files and the `.code-workspace` file.** List every model and report repo in it. (Bradshaw)
+2. **Keep its `copilot-instructions.md` to a map of the repos and the rules that apply everywhere.** (Bradshaw) Put semantic model and report standards in separate `.instructions.md` files with `applyTo` patterns such as `**/*.SemanticModel/**` and `**/*.Report/**`. *(ours)*
+3. **Give each repo a short file of its own.** Say which model it is, its exceptions and pitfalls, and how to validate a change. (Bradshaw)
+4. **Check what loads.** Start a new chat with the Copilot harness and look at the References section, or at the Agent Debug Logs. (VS Code docs) Do this once from a file in each repo, since multi-root loading is not documented. *(ours)*
+5. **Use the Copilot harness and its native folders.** Avoid settings that only the Local harness or the editor reads. (VS Code docs)
+6. **Keep personal habits in `~/.copilot/copilot-instructions.md`.** Do not count on organization instructions for your standards in VS Code. (VS Code docs, GitHub docs)
+7. **Update the workspace file and the rules in the same pull request as the change.** (Bradshaw) Once skills and agents settle, ship them as a plugin from a Git repo so every machine gets the same version. (VS Code docs)
 
 ## Sources
 
-- Anthropic, [How Claude remembers your project](https://code.claude.com/docs/en/memory) and [Set up Claude Code in a monorepo or large codebase](https://code.claude.com/docs/en/large-codebases) (2026): which rules files load from where, and what `--add-dir` does and does not load.
-- Microsoft, [Custom instructions reference](https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference) (2026): which instruction files each agent in VS Code reads, and the settings that control it.
-- Karun Japhet, [Structuring Claude Code for Multi-Repo Workspaces](https://dev.to/javatarz/structuring-claude-code-for-multi-repo-workspaces-4147) (2026): a bootstrap repo with three layers of rules and a repo manifest.
-- Glenn Gray, [How I Manage Claude Code Context Across 20+ Repositories](https://dev.to/tallgray1/how-i-manage-claude-code-context-across-20-repositories-5b16) (2026): personal, organisation and project layers from dotfiles, and why linked copies broke.
-- mk668a, [Run Claude across all your repos from one session](https://dev.to/mk668a/run-claude-across-all-your-repos-from-one-session-without-merging-anyones-claude-36j2) (2026): what breaks when repo settings are merged, and running one session per repo instead.
-- Keima (Classmethod), [Connecting Multiple Repositories in Claude Code on the Web](https://dev.classmethod.jp/en/articles/claude-code-web-multiple-repositories/) (2026): a code-word test of which rules files load with several repos.
-- Brandon Waselnuk (Unblocked), [Context Engineering Across Hundreds of Repos](https://getunblocked.com/blog/context-engineering-across-hundreds-of-repos/) (2026): five steps from a shared baseline file to a central context layer.
+- Microsoft, [Custom instructions reference](https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference), [Use custom instructions in VS Code](https://code.visualstudio.com/docs/agent-customization/custom-instructions) and [Choose an agent harness](https://code.visualstudio.com/docs/agents/run/agent-harnesses) (2026): which files each harness reads, how to verify them, and the end of the Local harness.
+- Microsoft, [Agent plugins](https://code.visualstudio.com/docs/agent-customization/agent-plugins) (2026): installing shared skills, agents and instructions from a Git repo.
+- GitHub, [Custom instructions for GitHub Copilot](https://docs.github.com/en/copilot/concepts/prompting-and-context/custom-instructions) and [Support for different types of custom instructions](https://docs.github.com/en/copilot/reference/custom-instructions-support) (2026): personal, repository and organization instructions, their order, and where each works.
+- GitHub, [About GitHub Copilot Spaces](https://docs.github.com/en/copilot/concepts/context/spaces) and [Using GitHub Copilot Spaces in your IDE](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/customize-copilot/extend-copilot-with-tools-and-context/use-copilot-spaces) (2026): what a Space can hold and what reaches the IDE.
+- Chris Bradshaw (Arinco), [GitHub Copilot Multi-Repo Instructions](https://arinco.com.au/blog/github-copilot-multi-repo-instructions/) (2026): a shared Copilot repo and a multi-root workspace across more than 15 repos.
+- Daniel Westgaard, [How to give GitHub Copilot cross-repo context today](https://dev.to/danielwe/how-to-give-github-copilot-cross-repo-context-today-1o1e) (2026): three ways to widen Copilot's context, and why their repo lists drift.
+- Karun Japhet, [Structuring Claude Code for Multi-Repo Workspaces](https://dev.to/javatarz/structuring-claude-code-for-multi-repo-workspaces-4147) (2026): a repo manifest instead of repo lists in rules files.
