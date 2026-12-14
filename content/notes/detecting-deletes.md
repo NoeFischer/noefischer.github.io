@@ -4,7 +4,7 @@ date: 2026-12-12T16:35:00+01:00
 description: What six practitioners write about learning that a row was deleted in a source system, through a flag, a change log, or a comparison.
 ---
 
-**TL;DR:** A query can only return rows that still exist, so a deleted row leaves nothing for a normal extract to find. The sources describe three ways around this: the source marks rows as deleted instead of removing them, you read the database's change log, or you compare the keys you hold with the keys the source still has. Only the change log sees every delete, but it needs access to the source database. Comparison works without that access but is slow, and it can mistake missing rows for deleted ones.
+**TL;DR:** A query can only return rows that still exist, so a deleted row leaves nothing for a normal extract to find. The sources describe three ways around this: the source marks rows as deleted instead of removing them, you read the database's change log, or you compare the keys you hold with the keys the source still has. Only the change log sees every delete, but it needs access to the source database; comparison works without that access but is slow, and it can mistake missing rows for deleted ones.
 
 ## Key insights
 

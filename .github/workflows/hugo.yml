@@ -31,6 +31,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install check dependencies
+        run: pip install pyyaml==6.0.3
+
+      # Deterministic checks for the rules in CLAUDE.md. A failure stops the
+      # job here, so nothing is uploaded or deployed.
+      - name: Check sources
+        run: python3 scripts/check_site.py source
+
       - name: Setup Pages
         id: pages
         if: github.event_name != 'pull_request'
@@ -55,7 +68,11 @@ jobs:
           if [[ -n "${BASE_URL}" ]]; then
             base_url_args=(--baseURL "${BASE_URL}/")
           fi
-          hugo build --gc --minify "${base_url_args[@]}"
+          # --panicOnWarning turns every Hugo warning into a failed build.
+          hugo build --gc --minify --panicOnWarning "${base_url_args[@]}"
+
+      - name: Check built site
+        run: python3 scripts/check_site.py built public
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'
