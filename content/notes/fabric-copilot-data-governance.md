@@ -1,44 +1,42 @@
 ---
 title: Data governance for Copilot agents on Microsoft Fabric
 date: 2026-12-15T12:30:00+01:00
-description: How the Fabric permission model and GitHub Copilot Business controls decide what an agent can query, and a simple setup that keeps it safe.
+description: How the Fabric permission model and GitHub Copilot Business controls decide what an agent can query, and a simple setup for querying, test data, validation and admin rights.
 ---
 
-**TL;DR:** When GitHub Copilot queries Microsoft Fabric through an MCP server, it acts with the identity it is given, usually the signed-in person, so it can read and change whatever that identity can. The safe setup is decided in Fabric, not in Copilot: agents only reach real data through a Viewer role, OneLake security and curated views, and every query is approved and logged. Copilot's own policies decide which servers may run, but they do not protect data.
+**TL;DR:** When GitHub Copilot queries Microsoft Fabric through an MCP server, it acts with the identity it is given, usually the signed-in person, so it can do whatever that identity can. The safe setup is decided in Fabric, not in Copilot: agents reach real data only as Viewers behind OneLake security, admin rights are granted just in time, and agents build on synthetic data and read only validation results. Copilot's own policies decide which servers may run, but they do not protect data.
 
 ## Key insights
 
 ### Permission model
 
-**1. The agent queries with the rights of the identity behind it.** The Fabric Data Warehouse MCP server "uses the signed-in user's identity" and exposes one tool, `executeSQL`, which can also run `CREATE`, `DROP` or `DELETE`. A published Fabric data agent accepts a user or a service principal token. Datrick notes that with a service principal, every user works through its fixed permissions. (Microsoft, Datrick)
+**1. The agent queries with the rights of the identity behind it.** The Fabric Data Warehouse MCP server "uses the signed-in user's identity" and its one tool, `executeSQL`, can also run `CREATE`, `DROP` or `DELETE`. A published Fabric data agent accepts a user or a service principal token. Datrick notes that with a service principal, every user works through its fixed permissions. (Microsoft, Datrick)
 
-**2. Admin, Member and Contributor roles are not bound by OneLake security.** OneLake security is deny by default and can limit rows and columns. But workspace Admins, Members and Contributors "retain access through their Write permission". Microsoft's advice is to give data consumers only the Viewer role, or share a single item. (Microsoft)
+**2. Admin, Member and Contributor roles get past row, column and masking rules.** OneLake security is deny by default, but these roles "retain access through their Write permission". In a warehouse they have CONTROL and see unmasked data. Microsoft adds that anyone who can query can infer masked values by guessing, so masking is no boundary. (Microsoft)
 
-**3. The SQL endpoint mode decides which rules apply.** New SQL analytics endpoints start in delegated mode. They then read OneLake as the item owner and apply only SQL `GRANT`s, row-level security and masking. OneLake roles apply only after an Admin or Member switches the endpoint to user's identity mode. (Microsoft)
+**3. The SQL endpoint mode decides which rules apply.** New SQL analytics endpoints start in delegated mode: they read OneLake as the item owner and apply only SQL permissions. OneLake roles apply only after switching the endpoint to user's identity mode. (Microsoft)
+
+**4. Admin rights can be granted just in time to the same account.** With PIM for Groups, people are eligible for a group, such as one that is Admin on a workspace, and activate membership when needed. Activation can require approval, MFA, a justification and a maximum duration. Apps can cache membership, so access may start late or outlast deactivation. (Microsoft)
 
 ### Querying
 
-**4. Read-only must come from the database, not from the prompt or a server flag.** DeployHQ calls a `SELECT`-only role the guardrail "the database itself enforces". Mauricio lists read-only wrappers that failed. A reference Postgres MCP server ran `COMMIT; DROP SCHEMA public CASCADE` because the role underneath could. In one talk, 18 of 19 "read-only" SQL MCP servers were bypassed. (DeployHQ, Mauricio)
-
-**5. Read-only is the floor, not the design.** A read-only query can still return other tenants' rows, expose sensitive columns or scan a whole warehouse. Jack M gives the agent curated views only, with row-level security, row caps, timeouts and cost budgets. CC Conceptualise puts row and column rules in the platform: "The model must never be the security boundary." (Jack M, CC Conceptualise)
+**5. Read-only must come from the database, and it is only the floor.** DeployHQ calls a `SELECT`-only role the guardrail "the database itself enforces". Mauricio lists read-only wrappers that failed, including a Postgres MCP server that ran `COMMIT; DROP SCHEMA public CASCADE`. Read-only queries can still expose sensitive columns or scan a whole warehouse, so Jack M adds curated views, row caps and cost budgets. (DeployHQ, Mauricio, Jack M)
 
 ### Copilot controls
 
-**6. Copilot's policies govern which tools run, not which data they see.** Content exclusion "is not a filesystem security boundary" and is "not guaranteed to be respected by third-party MCP servers". The "MCP servers in Copilot" policy is off by default for Business and Enterprise. An allowlist in the enterprise managed settings file matches server URLs and users cannot override it. A custom registry matches names only and can be bypassed. (GitHub)
+**6. Copilot's policies govern which tools run, not which data they see.** Content exclusion "is not a filesystem security boundary" and is "not guaranteed to be respected by third-party MCP servers". The MCP policy is off by default for Business and Enterprise. An enterprise allowlist matches server URLs or commands; a custom registry matches names only and can be bypassed. (GitHub)
 
-**7. Query results leave Fabric, so the whole data path needs review.** A data agent's answers "might be sent outside of Fabric's compliance boundary" under the MCP client's terms. Sessions record prompts, tool calls and responses, and cloud sessions run through Actions are visible by default to anyone with access to the repository. Datrick concludes that a Fabric permission review "alone does not approve the full data flow". CC Conceptualise logs every generated query. (Microsoft, GitHub, Datrick, CC Conceptualise)
+**7. Query results leave Fabric, so the whole data path needs review.** A data agent's answers "might be sent outside of Fabric's compliance boundary". Sessions record prompts, tool calls and responses. Datrick says a Fabric permission review "alone does not approve the full data flow", and CC Conceptualise logs every generated query. (Microsoft, GitHub, Datrick, CC Conceptualise)
 
 ### Prompt injection
 
-**8. Private data, untrusted content and a way out make a leak possible.** Sietsma, building on Willison's "lethal trifecta", says LLMs cannot tell instructions from data. He advises splitting tasks so each one lacks one of the three, and approving tool calls step by step. CC Conceptualise calls an over-privileged identity "a prompt-injection amplifier". Microsoft asks for approval of each `executeSQL` call. (Sietsma, CC Conceptualise, Microsoft)
+**8. Private data, untrusted content and a way out make a leak possible.** Sietsma, building on Willison's "lethal trifecta", says LLMs cannot tell instructions from data, and advises splitting tasks and approving tool calls step by step. CC Conceptualise calls an over-privileged identity "a prompt-injection amplifier". The Copilot cloud agent's firewall does not cover other MCP servers. (Sietsma, CC Conceptualise, GitHub)
 
 ## Where sources disagree
 
-**Whose identity the agent should use.** Microsoft's warehouse server runs as the signed-in user, and Datrick notes that user tokens keep per-user row and column rules. CC Conceptualise wants a dedicated, read-only agent identity. Jack M wants both: a restricted role plus the caller's identity.
+**Whose identity the agent should use.** Microsoft's warehouse server runs as the signed-in user, which Datrick notes keeps per-user row and column rules. CC Conceptualise wants a dedicated read-only agent identity. Jack M wants both.
 
-**Whether developers can be Contributors on real data.** Singh gives developers Contributor and says Copilot "inherits the security of the data", so row-level security keeps AI safe. Microsoft's docs say Contributors are not bound by OneLake security roles.
-
-**How much server-side read-only modes help.** DeployHQ adds a read-only flag as a second layer behind the role. Mauricio's cases show such modes failing.
+**Whether developers can be Contributors on real data.** Singh gives developers Contributor and says Copilot "inherits the security of the data". Microsoft's docs say Contributors get past OneLake roles and masking.
 
 **A note on bias.** Microsoft and GitHub describe their own products. Datrick, CC Conceptualise and MyData Insights sell Fabric consulting. DeployHQ and Vericto, which published Mauricio's post, sell tooling.
 
@@ -46,13 +44,13 @@ description: How the Fabric permission model and GitHub Copilot Business control
 
 Points marked *(ours)* are our own suggestions. The rest come from the sources.
 
-1. **Split Fabric into two zones.** In a dev workspace with sample or masked data, developers can be Contributors and agents can read and write. In workspaces with real data, people who use agents get Viewer or item sharing only. (Microsoft) "No Contributor on real data" is the core rule. *(ours)*
-2. **Secure real data in OneLake.** Switch SQL endpoints to user's identity mode, define OneLake roles per Entra group, and hide personal data with row and column security. (Microsoft, Singh)
-3. **Give agents curated views or a published data agent, not raw tables.** (Jack M, Microsoft)
-4. **Allow only the Fabric MCP servers you approve.** Turn on the MCP policy, then allowlist the Fabric endpoint URLs in the managed settings file. Without an enterprise account, use "Registry only", which users can bypass by editing config files. (GitHub)
-5. **Approve every query and log it.** Never auto-approve tools on real data; make changes through reviewed code. (Microsoft, CC Conceptualise, DeployHQ) Keep issues, web pages and email out of sessions with real data. (Sietsma)
-6. **Keep real data away from the cloud agent and shared logs.** Give the Copilot cloud agent only the dev zone, and keep sessions with query results private. *(ours)*
-7. **Start small and test the boundary.** Pilot one domain, one client and one identity on non-sensitive tables. (Datrick, CC Conceptualise) As the agent's identity, try an `UPDATE`, a `DROP` and a read of a hidden column. All three must fail. (DeployHQ)
+1. **Split Fabric into a dev zone and a real-data zone.** In dev, developers and agents may write. On tst and prod, everyone is Viewer by default. (Microsoft) The Copilot cloud agent only works in dev. *(ours)*
+2. **Make admin rights on tst and prod just in time.** Assign one PIM group per environment as workspace Admin, with approval, MFA and a short duration. Run deployments under a service principal, and no agent sessions while elevated. (Microsoft) *(ours)*
+3. **Hide personal data in OneLake, not with masking.** Use user's identity mode, roles per Entra group, and column-level security. (Microsoft, Singh)
+4. **Without anonymized data, generate it.** The agent writes a committed generator with a fixed seed from the schema, run locally or in a feature workspace with no shortcuts to real data. Add edge cases from validation failures. *(ours)*
+5. **Validate through a pipeline, not the agent.** The agent writes checks as code in a pull request; a pipeline runs them on tst and prod under a service principal. The agent reads only a results table with counts and keys. (DeployHQ, Jack M) *(ours)*
+6. **Allow only approved MCP servers, and approve and log every query.** (GitHub, Microsoft, CC Conceptualise) Keep issues, web pages and email out of sessions with real data. (Sietsma)
+7. **Start small and test the boundary.** Pilot one domain, client and identity. (Datrick, CC Conceptualise) As the agent's identity, an `UPDATE`, a `DROP` and a hidden column read must all fail. (DeployHQ)
 
 ## Sources
 
@@ -62,6 +60,9 @@ Points marked *(ours)* are our own suggestions. The rest come from the sources.
 - Microsoft, [Best practices for OneLake security](https://learn.microsoft.com/en-us/fabric/onelake/security/best-practices-secure-data-in-onelake) (2025): least privilege, Viewer plus OneLake roles, and a primary secured workspace.
 - Microsoft, [Fabric Data Warehouse MCP server](https://learn.microsoft.com/en-us/fabric/data-warehouse/data-warehouse-mcp-server) (2026): Copilot running T-SQL as the signed-in user, with approval and least privilege.
 - Microsoft, [Data agent as Model Context Protocol server](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-mcp-server) (2026): a curated question-answering tool, its identities, and the compliance boundary warning.
+- Microsoft, [Dynamic Data Masking in Fabric Data Warehouse](https://learn.microsoft.com/en-us/fabric/data-warehouse/dynamic-data-masking) (2026): who sees unmasked data, and how masked values can be inferred.
+- Microsoft, [Privileged Identity Management (PIM) for Groups](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/concept-pim-for-groups) (2026): eligible group membership with approval, MFA, justification and time limits.
+- Microsoft, [Activate your group membership or ownership in PIM](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-activate-roles) (2026): activation, and why apps may cache membership after it ends.
 - GitHub, [Content exclusion for GitHub Copilot](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/content-exclusion) (undated): what content exclusion covers, and why it is not a security boundary.
 - GitHub, [MCP server usage in your company](https://docs.github.com/en/copilot/concepts/enterprise/mcp-management) (undated): the MCP policy, and managed settings allowlists versus registries.
 - GitHub, [Extending GitHub Copilot Chat with MCP servers](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/customize-copilot/extend-copilot-with-tools-and-context/extend-copilot-chat-with-mcp) (undated): the MCP policy is off by default for Business and Enterprise.
